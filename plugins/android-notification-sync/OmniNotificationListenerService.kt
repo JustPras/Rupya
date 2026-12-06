@@ -79,13 +79,17 @@ class OmniNotificationListenerService : NotificationListenerService() {
     val DEFAULT_MONITORED_PACKAGES: Set<String> = setOf(
       "com.bca",
       "com.bca.mybca.omni.android",
+      "id.bmri.livin",
       "id.co.mandiri.livin",
       "id.co.bri.brimo",
       "src.com.bni",
       "id.co.bni.wondr",
+      "com.jago.digitalBanking",
       "com.jago.digitalbanking",
+      "id.co.bankbkemobile.digitalbank",
       "com.seabank.id",
       "com.gojek.app",
+      "com.gojek.gopay",
       "com.gopay.app",
       "ovo.id",
       "id.dana",
@@ -137,6 +141,14 @@ class OmniNotificationListenerService : NotificationListenerService() {
       prefs.edit().putStringSet(KEY_MONITORED_PACKAGES, HashSet(packages)).apply()
     }
 
+    private val NON_TX_NOISE_REGEX = Regex(
+      "(?i)(\\bkode\\s*otp\\b|\\botp\\b|kode\\s+verifikasi|jangan\\s+(?:pernah\\s+)?(?:berikan|bagikan)\\s+kode|\\bpromo\\b|\\bdiskon\\b|potongan\\s+harga|\\bpenawaran\\b|\\bdapatkan\\b|\\bajukan\\b|\\bpinjaman\\b|kredit\\s+tanpa\\s+agunan|\\bkta\\b|limit\\s+kredit|\\bcicilan\\b|\\bvoucher\\b|\\bkupon\\b|\\bundian\\b|\\bhadiah\\b|spesial\\s+untuk|klaim\\s+sekarang|daftar\\s+sekarang|bunga\\s+ringan|gratis\\s+biaya|cashback\\s+(?:hingga|sampai|up\\s*to)|(?:up\\s*to|s\\.?d\\.?|s/d|maksimal)\\s*(?:rp|idr)|minimal\\s+(?:transaksi|belanja)|\\bekstra\\s+poin\\b)"
+    )
+
+    private fun isLikelyNonTransactionNoise(text: String): Boolean {
+      return NON_TX_NOISE_REGEX.containsMatchIn(text)
+    }
+
     private fun extractNotificationText(notification: Notification): Pair<String, String> {
       val extras = notification.extras ?: return Pair("", "")
       val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
@@ -185,7 +197,7 @@ class OmniNotificationListenerService : NotificationListenerService() {
       if (!monitored.contains(pkg)) return false
 
       val (title, combined) = extractNotificationText(notification)
-      if (combined.length < 4) return false
+      if (combined.length < 4 || isLikelyNonTransactionNoise(combined)) return false
 
       val now = System.currentTimeMillis()
       val postTime = if (sbn.postTime > 0L) sbn.postTime else now

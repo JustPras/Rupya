@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, Pressable, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../common/icon';
 import { GlassCard } from '../common/glass-card';
 import { LogoSpinner } from '../common/logo-loader';
@@ -16,6 +17,7 @@ interface StockModalProps {
 
 export const StockModal: React.FC<StockModalProps> = ({ visible, onClose, stock }) => {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { saveStock, deleteStock, accounts } = useWealth();
 
   const [ticker, setTicker] = useState(stock ? stock.ticker : '');
@@ -100,7 +102,13 @@ export const StockModal: React.FC<StockModalProps> = ({ visible, onClose, stock 
         ]}
       >
         <View style={styles.modalContent}>
-          <GlassCard level="raised" style={styles.cardContainer}>
+          <GlassCard
+            level="raised"
+            style={[
+              styles.cardContainer,
+              { paddingBottom: Platform.OS === 'web' ? 24 : Math.max(insets.bottom, 20) + 8 },
+            ]}
+          >
             {/* Header */}
             <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
               <Text style={[styles.title, { color: theme.text }]}>

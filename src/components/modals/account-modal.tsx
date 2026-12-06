@@ -9,15 +9,25 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../common/icon';
-import { GlassCard } from '../common/glass-card';
 import { InstitutionLogo } from '../common/institution-logo';
 import { INSTITUTION_CATALOG, InstitutionSpec } from '../../constants/institutions';
 import { AccountType } from '../../types';
 import { useWealth } from '../../store/wealth-context';
 import { triggerHaptic } from '../../utils/haptics';
-import { useTheme, space, radius, font, fontSansSemiBold, fontSansExtraBold } from '../../theme/tokens';
+import {
+  useTheme,
+  isDarkTheme,
+  space,
+  radius,
+  shadow,
+  font,
+  fontSansSemiBold,
+  fontSansExtraBold,
+} from '../../theme/tokens';
 
 interface AccountModalProps {
   visible: boolean;
@@ -28,6 +38,9 @@ const CUSTOM_OPTION_ID = '__custom__';
 
 export const AccountModal: React.FC<AccountModalProps> = ({ visible, onClose }) => {
   const theme = useTheme();
+  const isDark = isDarkTheme(theme);
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const { addAccount } = useWealth();
 
   const [type, setType] = useState<AccountType>('BANK');
@@ -113,260 +126,292 @@ export const AccountModal: React.FC<AccountModalProps> = ({ visible, onClose }) 
     onClose();
   };
 
+  // Explicit bounded sheet + scroll ratios so header & sticky CTA never clip off-screen
+  const maxSheetHeight = Math.max(420, Math.round(windowHeight * 0.88) - insets.top);
+  const footerBottomPad = Platform.OS === 'web' ? space.lg : Math.max(insets.bottom, 16) + 6;
+  const maxScrollHeight = Math.max(220, maxSheetHeight - 140 - footerBottomPad);
+  const sheetBg = Platform.OS === 'android' ? (isDark ? '#1C1C1E' : '#FFFFFF') : theme.card;
+
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={handleClose}
+    >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[
           styles.overlay,
-          { backgroundColor: theme.id === 'dark' ? 'rgba(0, 0, 0, 0.76)' : 'rgba(0, 0, 0, 0.42)' },
+          { backgroundColor: isDark ? 'rgba(0, 0, 0, 0.76)' : 'rgba(0, 0, 0, 0.42)' },
         ]}
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
 
-        <View style={styles.modalContent}>
-          <GlassCard level="raised" style={styles.cardContainer}>
-            {/* Header */}
-            <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
-              <Text style={[styles.title, { color: theme.text }]}>Tambah Rekening Baru</Text>
-              <Pressable
-                accessibilityLabel="Tutup modal"
-                accessibilityRole="button"
-                onPress={handleClose}
-                hitSlop={10}
-                style={[styles.closeBtn, { backgroundColor: theme.segBg }]}
-              >
-                <Icon name="X" size={18} color={theme.textMuted} />
-              </Pressable>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.scrollBody}
+        <View
+          style={[
+            styles.sheetFrame,
+            shadow.e2,
+            {
+              maxHeight: maxSheetHeight,
+              backgroundColor: sheetBg,
+              borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : theme.cardBorder,
+            },
+          ]}
+        >
+          {/* Pinned Header */}
+          <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
+            <Text style={[styles.title, { color: theme.text }]}>Tambah Rekening Baru</Text>
+            <Pressable
+              accessibilityLabel="Tutup modal"
+              accessibilityRole="button"
+              onPress={handleClose}
+              hitSlop={10}
+              style={[styles.closeBtn, { backgroundColor: theme.segBg }]}
             >
-              {/* 1. Account Type Tabs */}
-              <Text style={[styles.inputLabel, { color: theme.textMuted }]}>Tipe akun</Text>
-              <View style={styles.typeRow}>
-                {(['BANK', 'RDN', 'E-WALLET'] as AccountType[]).map((t) => {
-                  const isActive = type === t;
-                  const label = t === 'BANK' ? 'Bank' : t === 'RDN' ? 'RDN' : 'E-Wallet';
-                  return (
-                    <Pressable
-                      key={t}
-                      onPress={() => handleSelectType(t)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: isActive }}
-                      style={[
-                        styles.typeButton,
-                        {
-                          backgroundColor: isActive ? theme.tintSoft : theme.cardElevated,
-                          borderColor: isActive ? theme.tint : theme.hairline,
-                        },
-                      ]}
-                    >
-                      <Icon
-                        name={t === 'BANK' ? 'Landmark' : t === 'RDN' ? 'TrendingUp' : 'Smartphone'}
-                        size={15}
-                        color={isActive ? theme.tintText : theme.textMuted}
-                      />
-                      <Text
-                        style={[
-                          styles.typeText,
-                          {
-                            color: isActive ? theme.tintText : theme.textMuted,
-                            fontFamily: isActive ? fontSansSemiBold : font.ui,
-                          },
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <Icon name="X" size={18} color={theme.textMuted} />
+            </Pressable>
+          </View>
 
-              {/* 2. Institution Picker Grid with Logos (No typing needed!) */}
-              <View style={styles.pickerHeaderRow}>
-                <Text style={[styles.inputLabel, { color: theme.textMuted, marginTop: 0, marginBottom: 0 }]}>
-                  Pilih {type === 'BANK' ? 'Bank' : type === 'RDN' ? 'Sekuritas / RDN' : 'E-Wallet'}
-                </Text>
-                {selectedInstitution ? (
+          {/* Scrollable Body with Strict Height Cap */}
+          <ScrollView
+            style={{ maxHeight: maxScrollHeight }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.scrollBody}
+          >
+            {/* 1. Account Type Tabs */}
+            <Text style={[styles.inputLabel, { color: theme.textMuted, marginTop: 2 }]}>
+              Tipe akun
+            </Text>
+            <View style={styles.typeRow}>
+              {(['BANK', 'RDN', 'E-WALLET'] as AccountType[]).map((t) => {
+                const isActive = type === t;
+                const label = t === 'BANK' ? 'Bank' : t === 'RDN' ? 'RDN' : 'E-Wallet';
+                return (
                   <Pressable
-                    onPress={() => {
-                      triggerHaptic('selection');
-                      setShowCustomRename((prev) => {
-                        if (!prev) setCustomName(selectedInstitution.defaultAccountName);
-                        return !prev;
-                      });
-                    }}
-                    hitSlop={8}
-                  >
-                    <Text style={[styles.renameLink, { color: theme.tintText }]}>
-                      {showCustomRename ? 'Pakai nama standar' : 'Ubah label'}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
-
-              <View style={styles.logoGrid}>
-                {filteredInstitutions.map((item) => {
-                  const isSelected = selectedId === item.id;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => handleSelectInstitution(item)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={`Pilih ${item.defaultAccountName}`}
-                      style={({ pressed }) => [
-                        styles.institutionCard,
-                        {
-                          backgroundColor: isSelected ? theme.tintSoft : theme.cardElevated,
-                          borderColor: isSelected ? theme.tint : theme.hairline,
-                          opacity: pressed ? 0.8 : 1,
-                        },
-                      ]}
-                    >
-                      <InstitutionLogo institution={item} size={34} />
-                      <Text
-                        style={[
-                          styles.institutionLabel,
-                          {
-                            color: isSelected ? theme.tintText : theme.text,
-                            fontFamily: isSelected ? fontSansSemiBold : font.ui,
-                          },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {item.shortName}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-
-                {/* Custom / Other institution option */}
-                <Pressable
-                  onPress={handleSelectCustom}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isCustomMode }}
-                  accessibilityLabel="Pilih bank atau rekening lainnya"
-                  style={({ pressed }) => [
-                    styles.institutionCard,
-                    {
-                      backgroundColor: isCustomMode ? theme.tintSoft : theme.cardElevated,
-                      borderColor: isCustomMode ? theme.tint : theme.hairline,
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                  ]}
-                >
-                  <View
+                    key={t}
+                    onPress={() => handleSelectType(t)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
                     style={[
-                      styles.customPlusBadge,
-                      { backgroundColor: theme.segBg },
+                      styles.typeButton,
+                      {
+                        backgroundColor: isActive ? theme.tintSoft : theme.cardElevated,
+                        borderColor: isActive ? theme.tint : theme.hairline,
+                      },
                     ]}
                   >
                     <Icon
-                      name="Plus"
-                      size={16}
-                      color={isCustomMode ? theme.tintText : theme.textMuted}
+                      name={t === 'BANK' ? 'Landmark' : t === 'RDN' ? 'TrendingUp' : 'Smartphone'}
+                      size={15}
+                      color={isActive ? theme.tintText : theme.textMuted}
                     />
-                  </View>
-                  <Text
-                    style={[
-                      styles.institutionLabel,
-                      {
-                        color: isCustomMode ? theme.tintText : theme.textMuted,
-                        fontFamily: isCustomMode ? fontSansSemiBold : font.ui,
-                      },
-                    ]}
-                    numberOfLines={2}
-                  >
-                    Lainnya
+                    <Text
+                      style={[
+                        styles.typeText,
+                        {
+                          color: isActive ? theme.tintText : theme.textMuted,
+                          fontFamily: isActive ? fontSansSemiBold : font.ui,
+                        },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* 2. Balanced 2-Column Institution Picker with Official Logos */}
+            <View style={styles.pickerHeaderRow}>
+              <Text style={[styles.inputLabel, { color: theme.textMuted, marginTop: 0, marginBottom: 0 }]}>
+                Pilih {type === 'BANK' ? 'Bank' : type === 'RDN' ? 'Sekuritas / RDN' : 'E-Wallet'}
+              </Text>
+              {selectedInstitution ? (
+                <Pressable
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setShowCustomRename((prev) => {
+                      if (!prev) setCustomName(selectedInstitution.defaultAccountName);
+                      return !prev;
+                    });
+                  }}
+                  hitSlop={8}
+                >
+                  <Text style={[styles.renameLink, { color: theme.tintText }]}>
+                    {showCustomRename ? 'Pakai nama standar' : 'Ubah label'}
                   </Text>
                 </Pressable>
-              </View>
+              ) : null}
+            </View>
 
-              {/* Manual input shown ONLY for 'Lainnya' or when user explicitly clicks 'Ubah label' */}
-              {(isCustomMode || showCustomRename) && (
-                <>
-                  <Text style={[styles.inputLabel, { color: theme.textMuted }]}>
-                    {isCustomMode ? 'Nama rekening' : 'Label khusus rekening (opsional)'}
-                  </Text>
-                  <TextInput
-                    style={[
-                      styles.input,
+            <View style={styles.logoGrid}>
+              {filteredInstitutions.map((item) => {
+                const isSelected = selectedId === item.id;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => handleSelectInstitution(item)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`Pilih ${item.defaultAccountName}`}
+                    style={({ pressed }) => [
+                      styles.institutionCard,
                       {
-                        backgroundColor: theme.cardElevated,
-                        borderColor: theme.hairline,
-                        color: theme.text,
+                        backgroundColor: isSelected ? theme.tintSoft : theme.cardElevated,
+                        borderColor: isSelected ? theme.tint : theme.hairline,
+                        opacity: pressed ? 0.8 : 1,
                       },
                     ]}
-                    placeholder="Contoh: Bank Syariah Indonesia, BRI Gaji"
-                    placeholderTextColor={theme.textFaint}
-                    value={customName}
-                    onChangeText={setCustomName}
-                  />
-                </>
-              )}
+                  >
+                    <InstitutionLogo institution={item} size={28} />
+                    <Text
+                      style={[
+                        styles.institutionLabel,
+                        {
+                          color: isSelected ? theme.tintText : theme.text,
+                          fontFamily: isSelected ? fontSansSemiBold : font.ui,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.shortName}
+                    </Text>
+                  </Pressable>
+                );
+              })}
 
-              {/* Account Number */}
-              <Text style={[styles.inputLabel, { color: theme.textMuted }]}>
-                Nomor rekening (opsional, cukup 4 digit terakhir)
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: theme.cardElevated,
-                    borderColor: theme.hairline,
-                    color: theme.text,
-                  },
-                ]}
-                placeholder="Contoh: 8509 atau 8220194821"
-                placeholderTextColor={theme.textFaint}
-                keyboardType="number-pad"
-                value={accountNumber}
-                onChangeText={setAccountNumber}
-              />
-
-              {/* Initial Balance */}
-              <Text style={[styles.inputLabel, { color: theme.textMuted }]}>Saldo awal (Rp)</Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: theme.cardElevated,
-                    borderColor: theme.hairline,
-                    color: theme.text,
-                  },
-                ]}
-                placeholder="0"
-                placeholderTextColor={theme.textFaint}
-                keyboardType="number-pad"
-                value={balance}
-                onChangeText={setBalance}
-              />
-
-              {/* Submit Button */}
+              {/* Custom / Other institution option */}
               <Pressable
-                onPress={handleSubmit}
-                disabled={!canSubmit}
+                onPress={handleSelectCustom}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  canSubmit ? `Simpan rekening ${resolvedAccountName}` : 'Pilih bank terlebih dahulu'
-                }
-                style={[
-                  styles.submitBtn,
-                  { backgroundColor: theme.tint, opacity: canSubmit ? 1 : 0.45 },
+                accessibilityState={{ selected: isCustomMode }}
+                accessibilityLabel="Pilih bank atau rekening lainnya"
+                style={({ pressed }) => [
+                  styles.institutionCard,
+                  {
+                    backgroundColor: isCustomMode ? theme.tintSoft : theme.cardElevated,
+                    borderColor: isCustomMode ? theme.tint : theme.hairline,
+                    opacity: pressed ? 0.8 : 1,
+                  },
                 ]}
               >
-                <Text style={[styles.submitText, { color: theme.onTint }]}>
-                  {canSubmit ? `Simpan ${resolvedAccountName}` : 'Pilih Bank / Institusi Dahulu'}
+                <View style={[styles.customPlusBadge, { backgroundColor: theme.segBg }]}>
+                  <Icon
+                    name="Plus"
+                    size={15}
+                    color={isCustomMode ? theme.tintText : theme.textMuted}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.institutionLabel,
+                    {
+                      color: isCustomMode ? theme.tintText : theme.textMuted,
+                      fontFamily: isCustomMode ? fontSansSemiBold : font.ui,
+                    },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Lainnya
                 </Text>
               </Pressable>
-            </ScrollView>
-          </GlassCard>
+            </View>
+
+            {/* Manual input shown ONLY for 'Lainnya' or when user clicks 'Ubah label' */}
+            {(isCustomMode || showCustomRename) && (
+              <>
+                <Text style={[styles.inputLabel, { color: theme.textMuted }]}>
+                  {isCustomMode ? 'Nama rekening' : 'Label khusus rekening (opsional)'}
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.cardElevated,
+                      borderColor: theme.hairline,
+                      color: theme.text,
+                    },
+                  ]}
+                  placeholder="Contoh: Bank Syariah Indonesia, BRI Gaji"
+                  placeholderTextColor={theme.textFaint}
+                  value={customName}
+                  onChangeText={setCustomName}
+                />
+              </>
+            )}
+
+            {/* Account Number */}
+            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>
+              Nomor rekening (opsional, cukup 4 digit terakhir)
+            </Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.cardElevated,
+                  borderColor: theme.hairline,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="Contoh: 8509 atau 8220194821"
+              placeholderTextColor={theme.textFaint}
+              keyboardType="number-pad"
+              value={accountNumber}
+              onChangeText={setAccountNumber}
+            />
+
+            {/* Initial Balance */}
+            <Text style={[styles.inputLabel, { color: theme.textMuted }]}>Saldo awal (Rp)</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.cardElevated,
+                  borderColor: theme.hairline,
+                  color: theme.text,
+                },
+              ]}
+              placeholder="0"
+              placeholderTextColor={theme.textFaint}
+              keyboardType="number-pad"
+              value={balance}
+              onChangeText={setBalance}
+            />
+          </ScrollView>
+
+          {/* Pinned Bottom Footer — Always Visible & Reachable */}
+          <View
+            style={[
+              styles.footer,
+              {
+                borderTopColor: theme.hairline,
+                paddingBottom: footerBottomPad,
+              },
+            ]}
+          >
+            <Pressable
+              onPress={handleSubmit}
+              disabled={!canSubmit}
+              accessibilityRole="button"
+              accessibilityLabel={
+                canSubmit ? `Simpan rekening ${resolvedAccountName}` : 'Pilih bank terlebih dahulu'
+              }
+              style={({ pressed }) => [
+                styles.submitBtn,
+                {
+                  backgroundColor: theme.tint,
+                  opacity: !canSubmit ? 0.45 : pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.submitText, { color: theme.onTint }]}>
+                {canSubmit ? `Simpan ${resolvedAccountName}` : 'Pilih Bank / Institusi Dahulu'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -378,29 +423,26 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
-  modalContent: {
+  sheetFrame: {
     width: '100%',
     maxWidth: 540,
-    maxHeight: '88%',
     alignSelf: 'center',
-    paddingHorizontal: Platform.OS === 'web' ? space.md : 0,
-    paddingBottom: Platform.OS === 'web' ? space.lg : 0,
-  },
-  cardContainer: {
-    padding: space.lg,
-    paddingBottom: 24,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     borderBottomLeftRadius: Platform.OS === 'web' ? radius.xl : 0,
     borderBottomRightRadius: Platform.OS === 'web' ? radius.xl : 0,
-  },
-  scrollBody: {
-    paddingBottom: 12,
+    marginBottom: Platform.OS === 'web' ? space.lg : 0,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+    elevation: 20,
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
     paddingBottom: space.sm,
-    marginBottom: space.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: {
@@ -408,11 +450,16 @@ const styles = StyleSheet.create({
     fontFamily: fontSansExtraBold,
   },
   closeBtn: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  scrollBody: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    paddingBottom: space.md,
   },
   inputLabel: {
     fontSize: 13,
@@ -451,28 +498,28 @@ const styles = StyleSheet.create({
   logoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    justifyContent: 'space-between',
+    rowGap: 8,
   },
   institutionCard: {
-    width: '31.5%',
-    minHeight: 78,
-    paddingHorizontal: 8,
-    paddingVertical: 10,
+    width: '48.7%',
+    minHeight: 48,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderRadius: radius.md,
     borderWidth: 1.25,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    gap: 9,
   },
   institutionLabel: {
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 15,
+    flex: 1,
+    fontSize: 13,
   },
   customPlusBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -480,16 +527,20 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
     fontSize: 15,
     fontFamily: font.ui,
+  },
+  footer: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   submitBtn: {
     minHeight: 50,
     borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: space.lg,
     paddingHorizontal: space.md,
   },
   submitText: {

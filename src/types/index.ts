@@ -215,7 +215,7 @@ export interface CapturedNotificationLog {
   rawText: string;
   parsedResult: BankMutationResult;
   timestamp: string;
-  status: 'COMMITTED' | 'PENDING' | 'DUPLICATE' | 'FAILED' | 'RECONCILED_TRANSFER';
+  status: 'COMMITTED' | 'PENDING' | 'DUPLICATE' | 'FAILED' | 'RECONCILED_TRANSFER' | 'IGNORED';
   matchPlan?: InternalTransferMatchPlan;
 }
 

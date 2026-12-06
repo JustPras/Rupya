@@ -376,7 +376,7 @@ pub fn deterministic_bank_parse(text: &str, source_app_hint: Option<&str>) -> Ba
 
     BankMutationResult {
         tx_type: tx_type.to_string(),
-        amount: if amount == 0.0 { 50_000.0 } else { amount },
+        amount,
         bank_name: bank_name.to_string(),
         category: category.to_string(),
         description: text.to_string(),

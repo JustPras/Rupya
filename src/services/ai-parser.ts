@@ -263,7 +263,7 @@ Notification: "${text}"
 
     return {
       type,
-      amount: amount || 50000,
+      amount,
       bankName,
       category,
       description: text,

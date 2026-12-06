@@ -38,8 +38,8 @@ export const MONITORED_BANK_APPS: MonitoredBankApp[] = [
     id: 'mandiri',
     name: "Mandiri Livin'",
     type: 'BANK',
-    packageName: 'id.co.mandiri.livin',
-    packageAliases: ['id.co.mandiri.livin'],
+    packageName: 'id.bmri.livin',
+    packageAliases: ['id.bmri.livin', 'id.co.mandiri.livin'],
     icon: 'landmark',
     color: '#003366',
     sampleNotification: 'Transfer masuk BI-FAST Rp 2.500.000 dari PT Karya Digital ke Mandiri Livin',
@@ -68,8 +68,8 @@ export const MONITORED_BANK_APPS: MonitoredBankApp[] = [
     id: 'jago',
     name: 'Bank Jago',
     type: 'BANK',
-    packageName: 'com.jago.digitalbanking',
-    packageAliases: ['com.jago.digitalbanking'],
+    packageName: 'com.jago.digitalBanking',
+    packageAliases: ['com.jago.digitalBanking', 'com.jago.digitalbanking'],
     icon: 'smartphone',
     color: '#8B5CF6',
     sampleNotification: 'Pemberitahuan: Uang keluar Rp 62.000 untuk F&B via Kantong Utama Bank Jago',
@@ -78,8 +78,8 @@ export const MONITORED_BANK_APPS: MonitoredBankApp[] = [
     id: 'seabank',
     name: 'SeaBank Indonesia',
     type: 'BANK',
-    packageName: 'com.seabank.id',
-    packageAliases: ['com.seabank.id', 'id.co.seabank.android'],
+    packageName: 'id.co.bankbkemobile.digitalbank',
+    packageAliases: ['id.co.bankbkemobile.digitalbank', 'com.seabank.id'],
     icon: 'landmark',
     color: '#F59E0B',
     sampleNotification: 'Transfer masuk Rp 150.000 ke rekening SeaBank Anda berhasil',
@@ -89,7 +89,7 @@ export const MONITORED_BANK_APPS: MonitoredBankApp[] = [
     name: 'GoPay / Gojek',
     type: 'E_WALLET',
     packageName: 'com.gojek.app',
-    packageAliases: ['com.gojek.app', 'com.gopay.app'],
+    packageAliases: ['com.gojek.app', 'com.gojek.gopay', 'com.gopay.app'],
     icon: 'wallet',
     color: '#00AED6',
     sampleNotification: 'Pembayaran GoFood Rp 54.000 dengan GoPay berhasil',
@@ -296,6 +296,88 @@ class NotificationSyncServiceImpl {
   }
 
   /**
+   * Filter out bank promo, loan offers, OTP/security codes, and non-transaction alerts
+   * so only genuine financial mutations enter the ledger.
+   */
+  classifyNotificationRelevance(rawText: string): { isTransaction: boolean; reason?: string } {
+    const text = rawText.trim();
+    if (text.length < 6) {
+      return { isTransaction: false, reason: 'Teks notifikasi terlalu singkat' };
+    }
+
+    const lower = text.toLowerCase();
+
+    const promoOrSecurityBlocklist: RegExp[] = [
+      /\bkode\s*otp\b/i,
+      /\botp\b/i,
+      /\bkode\s+verifikasi\b/i,
+      /jangan\s+(?:pernah\s+)?(?:berikan|bagikan|sebarkan)\s+kode/i,
+      /\blogin\s+baru\b/i,
+      /\bperangkat\s+baru\b/i,
+      /\bpromo\b/i,
+      /\bdiskon\b/i,
+      /\bpotongan\s+harga\b/i,
+      /\bpenawaran\b/i,
+      /\bdapatkan\b/i,
+      /\bajukan\b/i,
+      /\bpinjaman\b/i,
+      /\bkredit\s+tanpa\s+agunan\b/i,
+      /\bkta\b/i,
+      /\blimit\s+kredit\b/i,
+      /\bnaik(?:kan)?\s+limit\b/i,
+      /\bcicilan\b/i,
+      /\bvoucher\b/i,
+      /\bkupon\b/i,
+      /\bundian\b/i,
+      /\bhadiah\b/i,
+      /\bspesial\s+untuk/i,
+      /\bkhusus\s+(?:untuk|hari)\b/i,
+      /\bklaim\s+sekarang\b/i,
+      /\bdaftar\s+sekarang\b/i,
+      /\bbunga\s+ringan\b/i,
+      /\bgratis\s+biaya\b/i,
+      /\bcashback\s+(?:hingga|sampai|up\s*to)\b/i,
+      /\b(?:up\s*to|s\.?d\.?|s\/d|maksimal)\s*(?:rp|idr)/i,
+      /\bminimal\s+(?:transaksi|belanja)\b/i,
+      /\bnikmati\b/i,
+      /\bjangan\s+lewatkan\b/i,
+      /\bekstra\s+poin\b/i,
+    ];
+
+    if (promoOrSecurityBlocklist.some((re) => re.test(lower))) {
+      return {
+        isTransaction: false,
+        reason: 'Diabaikan: terdeteksi sebagai notifikasi promo, penawaran, atau OTP',
+      };
+    }
+
+    const hasExplicitCurrencyOrAmount =
+      /(?:rp\.?|idr|sebesar)\s*[0-9]/i.test(text) ||
+      /\b[0-9]{1,3}(?:\.[0-9]{3})+\b/.test(text);
+
+    if (!hasExplicitCurrencyOrAmount) {
+      return {
+        isTransaction: false,
+        reason: 'Diabaikan: tidak ditemukan nominal transaksi Rp/IDR yang valid',
+      };
+    }
+
+    const hasPositiveTransactionCue =
+      /\b(?:berhasil|sukses|masuk\s+ke|dana\s+masuk|uang\s+masuk|transfer\s+masuk|uang\s+keluar|diterima|terpotong|debit|kredit|pembayaran|qris|bi-?fast|top\s*up|topup|bunga\s+(?:kantong|tabungan|simpanan)|telah\s+ditambahkan|m-transfer|mutasi)\b/i.test(
+        lower
+      ) || /\b(?:dana|uang|saldo|transfer)\b[^\n]{0,40}\bmasuk\b/i.test(lower);
+
+    if (!hasPositiveTransactionCue) {
+      return {
+        isTransaction: false,
+        reason: 'Diabaikan: tidak ada kata kunci bukti mutasi rekening',
+      };
+    }
+
+    return { isTransaction: true };
+  }
+
+  /**
    * Process raw incoming notification text from any source (Deep link, Webhook, or Simulator)
    */
   async processNotification(
@@ -308,11 +390,39 @@ class NotificationSyncServiceImpl {
     result?: BankMutationResult;
     log?: CapturedNotificationLog;
     isDuplicate?: boolean;
+    ignored?: boolean;
     error?: string;
   }> {
     const text = rawText.trim();
     if (!text) {
       return { success: false, error: 'Empty notification text' };
+    }
+
+    // Filter out bank promos, loan offers, OTP codes, and non-transaction alerts
+    const relevance = this.classifyNotificationRelevance(text);
+    if (!relevance.isTransaction) {
+      const ignoredLog: CapturedNotificationLog = {
+        id: `notif-ign-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        sourceApp: sourceAppOrPackage || 'Android Notification',
+        rawText: text,
+        parsedResult: {
+          type: 'EXPENSE',
+          amount: 0,
+          bankName: 'Diabaikan',
+          category: 'Promo / Info',
+          description: text,
+        },
+        timestamp: new Date().toISOString(),
+        status: 'IGNORED',
+      };
+      this.inMemoryLogs.unshift(ignoredLog);
+      if (onSaveLog) await onSaveLog(ignoredLog);
+      return {
+        success: false,
+        ignored: true,
+        error: relevance.reason,
+        log: ignoredLog,
+      };
     }
 
     // Check duplicate
@@ -333,6 +443,24 @@ class NotificationSyncServiceImpl {
     try {
       // 1. Parse mutation
       const parsed = await AIParserService.parseBankMutation(text, sourceAppOrPackage);
+      if (!Number.isFinite(parsed.amount) || parsed.amount <= 0) {
+        const zeroLog: CapturedNotificationLog = {
+          id: `notif-zero-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          sourceApp: sourceAppOrPackage || parsed.bankName || 'Android Notification',
+          rawText: text,
+          parsedResult: { ...parsed, amount: 0 },
+          timestamp: new Date().toISOString(),
+          status: 'IGNORED',
+        };
+        this.inMemoryLogs.unshift(zeroLog);
+        if (onSaveLog) await onSaveLog(zeroLog);
+        return {
+          success: false,
+          ignored: true,
+          error: 'Nominal transaksi 0 — diabaikan',
+          log: zeroLog,
+        };
+      }
 
       // 2. Determine source app label
       const matchedApp = MONITORED_BANK_APPS.find(

@@ -235,3 +235,36 @@ test('13. Ekstraksi Notifikasi Transfer Masuk BRImo Nyata (Dana Rp... Masuk + Pe
   assert.ok(pkgs.includes('id.co.bri.brimo'), 'Harus memantau package BRImo');
   assert.ok(pkgs.includes('com.seabank.id'), 'Harus memantau package SeaBank');
 });
+
+test('14. Filter Anti-Promo & OTP Menolak Penawaran Bank Tanpa Memengaruhi Mutasi Nyata', async () => {
+  let committedCount = 0;
+  const onCommit = async () => {
+    committedCount++;
+  };
+
+  const noisyNotifs = [
+    'Promo spesial BCA! Dapatkan cashback hingga Rp 50.000 dengan cicilan 0% di merchant pilihan.',
+    'BRImo: Penawaran KTA bunga ringan, ajukan pinjaman hingga Rp 50.000.000 sekarang!',
+    'Kode OTP Anda 482910. Jangan berikan kode ini kepada siapapun termasuk pihak bank.',
+    'Nikmati gratis biaya admin BI-FAST untuk transaksi spesial untukmu hari ini.',
+  ];
+
+  for (const noisy of noisyNotifs) {
+    const res = await NotificationSyncService.processNotification(noisy, 'id.co.bri.brimo', onCommit);
+    assert.strictEqual(res.success, false, `Notif non-transaksi harus ditolak: ${noisy}`);
+    assert.strictEqual(res.ignored, true, 'Status harus ignored');
+    assert.strictEqual(res.log?.status, 'IGNORED');
+  }
+  assert.strictEqual(committedCount, 0, 'Notif promo/OTP tidak boleh pernah masuk ledger saldo');
+
+  // Cashback nyata yang masuk saldo & BRImo transfer nyata tetap diproses
+  const realCashback = await NotificationSyncService.processNotification(
+    'Cashback Rp 15.000 telah masuk ke Saldo GoPay berhasil',
+    'com.gopay.app',
+    onCommit
+  );
+  assert.strictEqual(realCashback.success, true);
+  assert.strictEqual(realCashback.result?.type, 'INCOME');
+  assert.strictEqual(realCashback.result?.amount, 15000);
+  assert.strictEqual(committedCount, 1);
+});

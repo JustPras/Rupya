@@ -95,6 +95,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
           borderWidth: isDark && isRaised ? StyleSheet.hairlineWidth : 0,
           borderColor: theme.hairline,
         },
+        isRaised && styles.raisedShrink,
         isRaised && shadow.e2,
         isPressable && {
           transform: [{ scale: scaleAnim }],
@@ -105,6 +106,7 @@ export const GlassCard: React.FC<GlassCardProps> = ({
       <View
         style={[
           styles.innerContent,
+          isRaised && styles.raisedShrink,
           noPadding && styles.noPadding,
           contentStyle,
         ]}
@@ -125,5 +127,8 @@ const styles = StyleSheet.create({
   },
   noPadding: {
     padding: 0,
+  },
+  raisedShrink: {
+    flexShrink: 1,
   },
 });

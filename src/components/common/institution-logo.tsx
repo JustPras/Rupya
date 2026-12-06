@@ -1,9 +1,29 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
 import { AccountType } from '../../types';
 import { InstitutionSpec, resolveInstitutionByName } from '../../constants/institutions';
 import { Icon } from './icon';
-import { fontSansExtraBold, useTheme } from '../../theme/tokens';
+import { useTheme } from '../../theme/tokens';
+
+const INSTITUTION_LOGOS: Record<InstitutionSpec['logoKey'], ImageSourcePropType> = {
+  bca: require('../../../assets/logos/bca.png'),
+  mandiri: require('../../../assets/logos/mandiri.png'),
+  bri: require('../../../assets/logos/bri.png'),
+  bni: require('../../../assets/logos/bni.png'),
+  jago: require('../../../assets/logos/jago.png'),
+  seabank: require('../../../assets/logos/seabank.png'),
+  jenius: require('../../../assets/logos/jenius.png'),
+  cimb: require('../../../assets/logos/cimb.png'),
+  permata: require('../../../assets/logos/permata.png'),
+  stockbit: require('../../../assets/logos/stockbit.png'),
+  ajaib: require('../../../assets/logos/ajaib.png'),
+  mirae: require('../../../assets/logos/mirae.png'),
+  gopay: require('../../../assets/logos/gopay.png'),
+  ovo: require('../../../assets/logos/ovo.png'),
+  dana: require('../../../assets/logos/dana.png'),
+  shopeepay: require('../../../assets/logos/shopeepay.png'),
+  linkaja: require('../../../assets/logos/linkaja.png'),
+};
 
 export interface InstitutionLogoProps {
   institution?: InstitutionSpec;
@@ -13,8 +33,7 @@ export interface InstitutionLogoProps {
 }
 
 /**
- * High-contrast vector-inspired institution badge for Indonesian banks, RDN, and e-wallets.
- * Automatically resolves from existing account names (`BRI`, `Seabank`, `Jago`, `Dompet EVM`, etc.).
+ * Renders the authentic official app logo bundled offline for Indonesian banks, RDN, and e-wallets.
  */
 export const InstitutionLogo: React.FC<InstitutionLogoProps> = ({
   institution,
@@ -26,45 +45,33 @@ export const InstitutionLogo: React.FC<InstitutionLogoProps> = ({
   const resolved =
     institution || (accountName ? resolveInstitutionByName(accountName, accountType) : undefined);
 
-  const cornerRadius = Math.round(size * 0.28);
+  const cornerRadius = Math.round(size * 0.26);
 
   if (resolved) {
-    const codeLen = resolved.badgeCode.length;
-    const fontSize =
-      codeLen >= 4 ? Math.max(9, Math.round(size * 0.26)) : Math.max(10, Math.round(size * 0.31));
-
+    const source = INSTITUTION_LOGOS[resolved.logoKey];
     return (
       <View
         style={[
-          styles.badge,
+          styles.frame,
           {
             width: size,
             height: size,
             borderRadius: cornerRadius,
-            backgroundColor: resolved.bgColor,
+            borderColor: theme.hairline,
+            backgroundColor: '#FFFFFF',
           },
         ]}
       >
-        {resolved.accentColor ? (
-          <View
-            style={[
-              styles.accentStrip,
-              { backgroundColor: resolved.accentColor },
-            ]}
-          />
-        ) : null}
-        <Text
-          style={[
-            styles.codeText,
-            {
-              fontSize,
-              color: '#FFFFFF',
-            },
-          ]}
-          numberOfLines={1}
-        >
-          {resolved.badgeCode}
-        </Text>
+        <Image
+          source={source}
+          style={{
+            width: size,
+            height: size,
+            borderRadius: cornerRadius,
+          }}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
       </View>
     );
   }
@@ -102,13 +109,12 @@ export const InstitutionLogo: React.FC<InstitutionLogoProps> = ({
   return (
     <View
       style={[
-        styles.badge,
+        styles.frame,
         {
           width: size,
           height: size,
           borderRadius: cornerRadius,
           backgroundColor: fallbackBg,
-          borderWidth: StyleSheet.hairlineWidth,
           borderColor: theme.hairline,
         },
       ]}
@@ -119,23 +125,10 @@ export const InstitutionLogo: React.FC<InstitutionLogoProps> = ({
 };
 
 const styles = StyleSheet.create({
-  badge: {
+  frame: {
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    position: 'relative',
-  },
-  accentStrip: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-    opacity: 0.9,
-  },
-  codeText: {
-    fontFamily: fontSansExtraBold,
-    letterSpacing: -0.3,
-    textAlign: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
   },
 });

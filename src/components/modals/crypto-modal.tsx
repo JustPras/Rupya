@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, Pressable, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../common/icon';
 import { GlassCard } from '../common/glass-card';
 import { LogoSpinner } from '../common/logo-loader';
@@ -16,6 +17,7 @@ interface CryptoModalProps {
 
 export const CryptoModal: React.FC<CryptoModalProps> = ({ visible, onClose, crypto }) => {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { saveCrypto, deleteCrypto } = useWealth();
 
   const [symbol, setSymbol] = useState(crypto ? crypto.symbol : '');
@@ -99,7 +101,13 @@ export const CryptoModal: React.FC<CryptoModalProps> = ({ visible, onClose, cryp
         ]}
       >
         <View style={styles.modalContent}>
-          <GlassCard level="raised" style={styles.cardContainer}>
+          <GlassCard
+            level="raised"
+            style={[
+              styles.cardContainer,
+              { paddingBottom: Platform.OS === 'web' ? 24 : Math.max(insets.bottom, 20) + 8 },
+            ]}
+          >
             {/* Header */}
             <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
               <Text style={[styles.title, { color: theme.text }]}>

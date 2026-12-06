@@ -799,6 +799,7 @@ export const BankAutoSyncModal: React.FC<BankAutoSyncModalProps> = ({
                   ) : (
                     <View style={styles.logsList}>
                       {notificationLogs.map((log) => {
+                        const isIgnored = log.status === 'IGNORED';
                         const isIncome = log.parsedResult.type === 'INCOME';
                         return (
                           <View
@@ -809,8 +810,18 @@ export const BankAutoSyncModal: React.FC<BankAutoSyncModalProps> = ({
                             ]}
                           >
                             <View style={styles.logTopRow}>
-                              <View style={[styles.logAppBadge, { backgroundColor: theme.tintSoft }]}>
-                                <Text style={[styles.logAppText, { color: theme.tint }]}>
+                              <View
+                                style={[
+                                  styles.logAppBadge,
+                                  { backgroundColor: isIgnored ? theme.segBg : theme.tintSoft },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.logAppText,
+                                    { color: isIgnored ? theme.textMuted : theme.tint },
+                                  ]}
+                                >
                                   {log.sourceApp}
                                 </Text>
                               </View>
@@ -821,16 +832,25 @@ export const BankAutoSyncModal: React.FC<BankAutoSyncModalProps> = ({
 
                             <View style={styles.logDetailRow}>
                               <Text style={[styles.logDesc, { color: theme.text }]} numberOfLines={1}>
-                                {log.parsedResult.merchantOrSender || log.parsedResult.category}
+                                {isIgnored
+                                  ? 'Diabaikan (Promo / Info / OTP)'
+                                  : log.parsedResult.merchantOrSender || log.parsedResult.category}
                               </Text>
                               <Text
                                 style={[
                                   styles.logAmount,
-                                  { color: isIncome ? theme.gain : theme.loss },
+                                  {
+                                    color: isIgnored
+                                      ? theme.textMuted
+                                      : isIncome
+                                        ? theme.gain
+                                        : theme.loss,
+                                  },
                                 ]}
                               >
-                                {isIncome ? '+' : '-'}
-                                {formatCurrency(log.parsedResult.amount, currency, usdRate)}
+                                {isIgnored
+                                  ? '—'
+                                  : `${isIncome ? '+' : '-'}${formatCurrency(log.parsedResult.amount, currency, usdRate)}`}
                               </Text>
                             </View>
 

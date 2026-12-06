@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Modal, TextInput, Pressable, ScrollView, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../common/icon';
 import { GlassCard } from '../common/glass-card';
 import { useWealth } from '../../store/wealth-context';
@@ -20,6 +21,7 @@ export const CashMutationModal: React.FC<CashMutationModalProps> = ({
   initialType = 'EXPENSE',
 }) => {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { accounts, updateAccountBalance } = useWealth();
   const [selectedAccId, setSelectedAccId] = useState<string>(accountId || accounts[0]?.id || '');
   const [type, setType] = useState<'INCOME' | 'EXPENSE'>(initialType);
@@ -61,7 +63,13 @@ export const CashMutationModal: React.FC<CashMutationModalProps> = ({
         ]}
       >
         <View style={styles.modalContent}>
-          <GlassCard level="raised" style={styles.cardContainer}>
+          <GlassCard
+            level="raised"
+            style={[
+              styles.cardContainer,
+              { paddingBottom: Platform.OS === 'web' ? 24 : Math.max(insets.bottom, 20) + 8 },
+            ]}
+          >
             {/* Header */}
             <View style={[styles.header, { borderBottomColor: theme.hairline }]}>
               <Text style={[styles.title, { color: theme.text }]}>Catat Mutasi Kas</Text>
